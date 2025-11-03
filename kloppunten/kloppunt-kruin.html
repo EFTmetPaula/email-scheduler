@@ -388,19 +388,55 @@
         document.getElementById('emotionAffirmation').textContent = formattedEmotion.emotion;
         document.getElementById('affirmation').textContent = affirmationText;
 
+        // Spraak setup met hogere vrouwelijke stem
+        let voicesLoaded = false;
+        let selectedVoice = null;
+
         function setupVoice() {
-            speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            speech.rate = 0.85;
-            speech.pitch = 1.2;
-            speech.volume = 0.9;
             const voices = window.speechSynthesis.getVoices();
-            if (voices.length > 0) {
-                const dutchVoice = voices.find(v => v.lang === 'nl-NL');
-                speech.voice = dutchVoice || voices[0];
+            if (voices.length === 0) return;
+            
+            console.log('Alle beschikbare stemmen:', voices.map(v => `${v.name} (${v.lang})`));
+            
+            // Zoek expliciet naar vrouwelijke Nederlandse stemmen
+            // 1. Microsoft Colette (vrouwelijk) of Hanna
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            
+            // 2. Google vrouwelijke stemmen
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            
+            // 3. Apple vrouwelijke stemmen (Claire, niet Xander die mannelijk is)
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
+            
+            // 4. Andere vrouwelijke stemmen - vermijd Frank (mannelijk)
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices.find(v => 
+                    v.name.toLowerCase().includes('female') || 
+                    v.name.toLowerCase().includes('vrouw') ||
+                    v.name.toLowerCase().includes('colette') ||
+                    v.name.toLowerCase().includes('claire')
+                );
+            }
+            
+            // 5. Als laatste, eerste Nederlandse stem (niet Frank)
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
+            }
+            
+            if (selectedVoice) {
+                console.log('Geselecteerde stem:', selectedVoice.name, '(', selectedVoice.lang, ')');
+                voicesLoaded = true;
+            } else {
+                console.warn('Geen geschikte Nederlandse stem gevonden');
             }
         }
 
+        // Zorg ervoor dat stemmen geladen zijn
         if (window.speechSynthesis) {
             setupVoice();
             window.speechSynthesis.onvoiceschanged = setupVoice;
@@ -410,15 +446,44 @@
             isPlaying = true;
             repeatCount = 0;
             pageStartTime = Date.now();
-            speakAffirmation();
+            
+            // Wacht tot stemmen geladen zijn voordat we beginnen
+            const startSpeaking = () => {
+                if (voicesLoaded && selectedVoice) {
+                    speakAffirmation();
+                } else {
+                    setTimeout(startSpeaking, 100);
+                }
+            };
+            startSpeaking();
         });
 
         function speakAffirmation() {
-            if (window.speechSynthesis && speech) {
-                window.speechSynthesis.cancel();
+            if (!window.speechSynthesis || !selectedVoice) {
+                console.warn('Speech synthesis of stem niet beschikbaar');
+                return;
+            }
+            
+            // Zorg ervoor dat alle vorige spraak wordt geannuleerd
+            window.speechSynthesis.cancel();
+            
+            // Wacht even na cancel voordat we een nieuwe utterance maken
+            setTimeout(() => {
                 const affirmationText = document.getElementById('affirmation').textContent;
-                speech.text = affirmationText;
-                speech.onend = function() {
+                
+                // Maak een nieuwe utterance
+                const utterance = new SpeechSynthesisUtterance(affirmationText);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;  // Hogere pitch voor vrouwelijke stem
+                utterance.volume = 0.9;
+                
+                // Gebruik de vooraf geselecteerde stem
+                utterance.voice = selectedVoice;
+                
+                console.log('Spreek met stem:', selectedVoice.name);
+
+                utterance.onend = function() {
                     // Wacht tot 5 seconden na openen van de pagina zijn verstreken
                     const minWaitTime = 5000;
                     const elapsedTime = Date.now() - pageStartTime;
@@ -427,8 +492,13 @@
                         window.location.href = 'kloppunt-wenkbrauw.html';
                     }, remainingTime);
                 };
-                window.speechSynthesis.speak(speech);
-            }
+                
+                utterance.onerror = function(event) {
+                    console.error('Speech synthesis error:', event);
+                };
+
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
 
         // Pauze/Play functionaliteit

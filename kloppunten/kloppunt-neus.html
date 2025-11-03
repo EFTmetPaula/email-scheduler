@@ -234,71 +234,27 @@
         
         document.getElementById('emotionAffirmation').textContent = emotion;
 
-        // Spraak setup
-        function setupVoice() {
-            speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            
-            // Optimaliseerde instellingen voor beste kwaliteit
-            speech.rate = 0.8;        // Iets langzamer voor betere uitspraak
-            speech.pitch = 1.0;       // Normale toonhoogte
-            speech.volume = 1.0;      // Maximale volume
+        // Spraak setup met hogere vrouwelijke stem
+        let voicesLoaded = false;
+        let selectedVoice = null;
 
+        function setupVoice() {
             const voices = window.speechSynthesis.getVoices();
-            console.log('Beschikbare stemmen:', voices.map(v => `${v.name} (${v.lang})`));
+            if (voices.length === 0) return;
             
-            // Verbeterde stem-selectie met prioriteit voor beste kwaliteit
-            let chosenVoice = null;
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
             
-            // 1. Microsoft Hanna Online (zeer goede kwaliteit)
-            chosenVoice = voices.find(v => v.name === 'Microsoft Hanna Online' && v.lang === 'nl-NL');
-            
-            // 2. Google Wavenet stemmen (hoge kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-E') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet') && v.lang === 'nl-NL');
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
             }
             
-            // 3. Google stemmen (goede kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('Google') && v.lang === 'nl-NL');
-            }
-            
-            // 4. Microsoft stemmen (goede kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('Microsoft') && v.lang === 'nl-NL');
-            }
-            
-            // 5. Apple stemmen (voor iOS)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => (v.name.includes('Xander') || v.name.includes('Claire') || v.name.includes('Samantha')) && v.lang === 'nl-NL');
-            }
-            
-            // 6. Eerste Nederlandse stem
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.lang === 'nl-NL');
-            }
-            
-            // 7. Fallback: eerste beschikbare stem
-            if (!chosenVoice && voices.length > 0) {
-                chosenVoice = voices[0];
-            }
-            
-            speech.voice = chosenVoice;
-            
-            if (chosenVoice) {
-                console.log('Gekozen stem:', chosenVoice.name, '(', chosenVoice.lang, ')');
-            } else {
-                console.warn('Geen stem gevonden');
-            }
+            if (selectedVoice) voicesLoaded = true;
         }
 
         if (window.speechSynthesis) {
@@ -308,12 +264,25 @@
 
         // Tekst uitspreken
         function speakAffirmation() {
-            if (window.speechSynthesis && speech) {
-                window.speechSynthesis.cancel();
+            if (!window.speechSynthesis || !selectedVoice) return;
+            
+            window.speechSynthesis.cancel();
+            
+            setTimeout(() => {
                 const affirmationText = document.getElementById('affirmation').textContent;
-                speech.text = affirmationText;
-                window.speechSynthesis.speak(speech);
-            }
+                const utterance = new SpeechSynthesisUtterance(affirmationText);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;
+                utterance.volume = 0.9;
+                utterance.voice = selectedVoice;
+                
+                utterance.onend = function() {
+                    // Automatisch verder na afloop
+                };
+                
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
 
         // Start sessie

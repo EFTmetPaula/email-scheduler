@@ -361,139 +361,143 @@
         // Update de tekst in de HTML
         document.getElementById('affirmation').textContent = affirmationText;
 
-        // --- NIEUWE MANIER: COQUI TTS SERVER ---
-        let audioPlayer = null;
+        // Spraak setup met hogere vrouwelijke stem
+        let speech = null;
         let repeatCount = 0;
         const maxRepeats = 3;
         let isPlaying = false;
+        let pageStartTime = Date.now();
+        let voicesLoaded = false;
+        let selectedVoice = null;
 
-        async function speakAffirmation() {
-            try {
-                // Toon loading state
-                const pausePlayButton = document.getElementById('pausePlayButton');
-                pausePlayButton.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-                
-                // Roep TTS server aan
-                const response = await fetch('http://localhost:5002/api/tts', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        text: affirmationText,
-                        speed: 0.9  // Iets langzamer voor betere verstaanbaarheid
-                    })
-                });
+        function setupVoice() {
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length === 0) return;
+            
+            console.log('Alle beschikbare stemmen:', voices.map(v => `${v.name} (${v.lang})`));
+            
+            // Zoek expliciet naar vrouwelijke Nederlandse stemmen
+            // 1. Microsoft Colette (vrouwelijk) of Hanna
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            
+            // 2. Google vrouwelijke stemmen
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            
+            // 3. Apple vrouwelijke stemmen (Claire, niet Xander die mannelijk is)
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
+            
+            // 4. Andere vrouwelijke stemmen - vermijd Frank (mannelijk)
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices.find(v => 
+                    v.name.toLowerCase().includes('female') || 
+                    v.name.toLowerCase().includes('vrouw') ||
+                    v.name.toLowerCase().includes('colette') ||
+                    v.name.toLowerCase().includes('claire')
+                );
+            }
+            
+            // 5. Als laatste, eerste Nederlandse stem (niet Frank)
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
+            }
+            
+            if (selectedVoice) {
+                console.log('Geselecteerde stem:', selectedVoice.name, '(', selectedVoice.lang, ')');
+                voicesLoaded = true;
+            } else {
+                console.warn('Geen geschikte Nederlandse stem gevonden');
+            }
+        }
 
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
+        // Zorg ervoor dat stemmen geladen zijn
+        if (window.speechSynthesis) {
+            setupVoice();
+            window.speechSynthesis.onvoiceschanged = setupVoice;
+        }
+
+        // Start automatisch zodra de pagina is geladen
+        window.addEventListener('load', () => {
+            isPlaying = true;
+            repeatCount = 0;
+            pageStartTime = Date.now();
+            
+            // Wacht tot stemmen geladen zijn voordat we beginnen
+            const startSpeaking = () => {
+                if (voicesLoaded && selectedVoice) {
+                    speakAffirmation();
+                } else {
+                    setTimeout(startSpeaking, 100);
                 }
+            };
+            startSpeaking();
+        });
 
-                // Converteer response naar audio blob
-                const audioBlob = await response.blob();
-                const audioUrl = URL.createObjectURL(audioBlob);
+        // Spreek de affirmatie uit
+        function speakAffirmation() {
+            if (!window.speechSynthesis || !selectedVoice) {
+                console.warn('Speech synthesis of stem niet beschikbaar');
+                return;
+            }
+            
+            // Zorg ervoor dat alle vorige spraak wordt geannuleerd
+            window.speechSynthesis.cancel();
+            
+            // Wacht even na cancel voordat we een nieuwe utterance maken
+            setTimeout(() => {
+                // Maak een nieuwe utterance voor elke herhaling
+                const utterance = new SpeechSynthesisUtterance(affirmationText);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;  // Hogere pitch voor vrouwelijke stem
+                utterance.volume = 0.9;
                 
-                // Maak audio element
-                if (audioPlayer) {
-                    audioPlayer.pause();
-                    URL.revokeObjectURL(audioPlayer.src);
-                }
+                // Gebruik de vooraf geselecteerde stem
+                utterance.voice = selectedVoice;
                 
-                audioPlayer = new Audio(audioUrl);
-                audioPlayer.volume = 0.8;
-                
-                // Event listeners voor audio
-                audioPlayer.onended = function() {
+                console.log('Spreek met stem:', selectedVoice.name);
+
+                utterance.onend = function() {
                     repeatCount++;
                     if (repeatCount < maxRepeats) {
                         setTimeout(() => {
-                            speakAffirmation();
-                        }, 1000); // 1 seconde pauze
+                            if (isPlaying) {
+                                speakAffirmation();
+                            }
+                        }, 1000);
                     } else {
                         // Ga automatisch naar de volgende pagina
                         window.location.href = 'kloppunt-kruin.html';
                     }
                 };
                 
-                audioPlayer.onerror = function() {
-                    console.error('Audio playback error');
-                    pausePlayButton.innerHTML = '<i class="fas fa-play"></i>';
-                    isPlaying = false;
+                utterance.onerror = function(event) {
+                    console.error('Speech synthesis error:', event);
                 };
-                
-                // Start afspelen
-                await audioPlayer.play();
-                isPlaying = true;
-                pausePlayButton.innerHTML = '<i class="fas fa-pause"></i>';
-                
-            } catch (error) {
-                console.error('TTS Error:', error);
-                // Fallback naar browser stem als TTS server niet beschikbaar is
-                fallbackToBrowserSpeech();
-            }
-        }
 
-        // Fallback naar browser stem
-        function fallbackToBrowserSpeech() {
-            console.log('Gebruik browser stem als fallback');
-            const speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            speech.rate = 0.85;
-            speech.pitch = 1.2;
-            speech.volume = 0.9;
-            
-            const voices = window.speechSynthesis.getVoices();
-            let chosenVoice = voices.find(v => v.name === 'Microsoft Hanna Online' && v.lang === 'nl-NL');
-            if (!chosenVoice) chosenVoice = voices.find(v => v.name.includes('Wavenet') && v.lang === 'nl-NL');
-            if (!chosenVoice) chosenVoice = voices.find(v => v.name.includes('Google') && v.lang === 'nl-NL');
-            if (!chosenVoice) chosenVoice = voices.find(v => v.lang === 'nl-NL');
-            speech.voice = chosenVoice || voices[0];
-            
-            speech.text = affirmationText;
-            window.speechSynthesis.cancel();
-            speech.onend = function() {
-                repeatCount++;
-                if (repeatCount < maxRepeats) {
-                    setTimeout(() => {
-                        fallbackToBrowserSpeech();
-                    }, 1000);
-                } else {
-                    window.location.href = 'kloppunt-kruin.html';
-                }
-            };
-            window.speechSynthesis.speak(speech);
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
-
-        // Start automatisch zodra de pagina is geladen
-        window.addEventListener('load', () => {
-            repeatCount = 0;
-            setTimeout(() => {
-                speakAffirmation();
-            }, 500);
-        });
 
         // Pauze/play knop
         const pausePlayButton = document.getElementById('pausePlayButton');
         pausePlayButton.addEventListener('click', () => {
-            if (audioPlayer) {
-                if (isPlaying) {
-                    audioPlayer.pause();
-                    pausePlayButton.innerHTML = '<i class="fas fa-play"></i>';
-                    isPlaying = false;
-                } else {
-                    audioPlayer.play();
-                    pausePlayButton.innerHTML = '<i class="fas fa-pause"></i>';
-                    isPlaying = true;
-                }
+            isPlaying = !isPlaying;
+            if (!isPlaying) {
+                window.speechSynthesis.pause();
+                pausePlayButton.innerHTML = '<i class="fas fa-play"></i>';
+            } else {
+                window.speechSynthesis.resume();
+                pausePlayButton.innerHTML = '<i class="fas fa-pause"></i>';
             }
         });
 
         // Cleanup bij verlaten pagina
         window.addEventListener('beforeunload', () => {
-            if (audioPlayer) {
-                audioPlayer.pause();
-                URL.revokeObjectURL(audioPlayer.src);
-            }
             window.speechSynthesis.cancel();
         });
     </script>

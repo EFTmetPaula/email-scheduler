@@ -281,10 +281,15 @@
         let pageStartTime = Date.now();
 
         // Laad opgeslagen gegevens
-        const situation = localStorage.getItem('eftSituation') || 'deze situatie';
+        const situation = localStorage.getItem('eftSituation') || 'ik stress heb';
+        console.log('Geladen situatie (onder-arm):', situation);
         
         // Functie om situatie natuurlijker te maken
         function formatSituation(situation) {
+            if (!situation || situation.trim() === '') {
+                console.warn('Geen situatie opgegeven, gebruik fallback');
+                return 'omdat ik stress heb';
+            }
             // Begin met alles in kleine letters
             let formattedSituation = situation.toLowerCase();
 
@@ -315,80 +320,42 @@
         // Maak de complete affirmatie
         const formattedSituation = formatSituation(situation);
         const affirmationText = formattedSituation;
+        console.log('Geformatteerde situatie (onder-arm):', formattedSituation);
+        console.log('Affirmatie tekst (onder-arm):', affirmationText);
         
         // Update de tekst in de HTML
         document.getElementById('situationAffirmation').textContent = affirmationText;
 
-        // Spraak setup
-        function setupVoice() {
-            speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            
-            // Optimaliseerde instellingen voor beste kwaliteit
-            speech.rate = 0.8;        // Iets langzamer voor betere uitspraak
-            speech.pitch = 1.0;       // Normale toonhoogte
-            speech.volume = 1.0;      // Maximale volume
+        // Spraak setup met hogere vrouwelijke stem
+        let voicesLoaded = false;
+        let selectedVoice = null;
 
+        function setupVoice() {
             const voices = window.speechSynthesis.getVoices();
-            console.log('Beschikbare stemmen:', voices.map(v => `${v.name} (${v.lang})`));
+            if (voices.length === 0) return;
             
-            // Verbeterde stem-selectie met prioriteit voor beste kwaliteit
-            let chosenVoice = null;
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
             
-            // 1. Microsoft Hanna Online (zeer goede kwaliteit)
-            chosenVoice = voices.find(v => v.name === 'Microsoft Hanna Online' && v.lang === 'nl-NL');
-            
-            // 2. Google Wavenet stemmen (hoge kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-E') && v.lang === 'nl-NL');
-            }
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet') && v.lang === 'nl-NL');
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
             }
             
-            // 3. Google stemmen (goede kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('Google') && v.lang === 'nl-NL');
-            }
-            
-            // 4. Microsoft stemmen (goede kwaliteit)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.name.includes('Microsoft') && v.lang === 'nl-NL');
-            }
-            
-            // 5. Apple stemmen (voor iOS)
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => (v.name.includes('Xander') || v.name.includes('Claire') || v.name.includes('Samantha')) && v.lang === 'nl-NL');
-            }
-            
-            // 6. Eerste Nederlandse stem
-            if (!chosenVoice) {
-                chosenVoice = voices.find(v => v.lang === 'nl-NL');
-            }
-            
-            // 7. Fallback: eerste beschikbare stem
-            if (!chosenVoice && voices.length > 0) {
-                chosenVoice = voices[0];
-            }
-            
-            speech.voice = chosenVoice;
-            
-            if (chosenVoice) {
-                console.log('Gekozen stem:', chosenVoice.name, '(', chosenVoice.lang, ')');
-            } else {
-                console.warn('Geen stem gevonden');
-            }
+            if (selectedVoice) voicesLoaded = true;
         }
 
         function startEFTOnderArm() {
-            isPlaying = true;
-            speakAffirmation();
+            if (voicesLoaded && selectedVoice) {
+                isPlaying = true;
+                speakAffirmation();
+            } else {
+                setTimeout(startEFTOnderArm, 100);
+            }
         }
 
         if (window.speechSynthesis) {
@@ -397,68 +364,53 @@
                 setupVoice();
                 startEFTOnderArm();
             };
-        } else {
-            startEFTOnderArm();
         }
+        
+        startEFTOnderArm();
 
         // Tekst uitspreken
         function speakAffirmation() {
-            if (window.speechSynthesis && speech) {
-                window.speechSynthesis.cancel();
-                const affirmationText = document.getElementById('affirmation').textContent;
+            if (!window.speechSynthesis || !selectedVoice) {
+                console.warn('Speech synthesis niet beschikbaar, ga direct door');
+                setTimeout(() => {
+                    window.location.href = '../eindpagina.html';
+                }, 5000);
+                return;
+            }
+            
+            window.speechSynthesis.cancel();
+            
+            setTimeout(() => {
+                // Haal de tekst uit de HTML (niet uit affirmationText variabele die mogelijk out of scope is)
+                const textToSpeak = document.getElementById('situationAffirmation').textContent;
+                console.log('Spreek (onder-arm):', textToSpeak, 'met stem:', selectedVoice.name);
                 
-                // Verbeter de tekst voor betere uitspraak
-                let improvedText = affirmationText;
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;
+                utterance.volume = 0.9;
+                utterance.voice = selectedVoice;
                 
-                // Voeg pauzes toe voor betere uitspraak
-                improvedText = improvedText.replace(/,/g, ', ');
-                improvedText = improvedText.replace(/\./g, '. ');
-                
-                // Verbeter uitspraak van specifieke Nederlandse woorden
-                improvedText = improvedText.replace(/gestresst/g, 'ge-stresst');
-                improvedText = improvedText.replace(/teleurgesteld/g, 'teleur-ge-steld');
-                improvedText = improvedText.replace(/onzeker/g, 'on-ze-ker');
-                improvedText = improvedText.replace(/vermoeid/g, 'ver-moeid');
-                improvedText = improvedText.replace(/eenzaam/g, 'een-zaam');
-                improvedText = improvedText.replace(/frustrated/g, 'frus-trated');
-                improvedText = improvedText.replace(/overwhelmed/g, 'over-whelmed');
-                
-                // Verbeter uitspraak van belangrijke woorden
-                improvedText = improvedText.replace(/accepteer/g, 'ac-cep-teer');
-                improvedText = improvedText.replace(/precies/g, 'pre-cies');
-                improvedText = improvedText.replace(/mezelf/g, 'me-zelf');
-                
-                speech.text = improvedText;
-                
-                // Event handlers voor betere controle
-                speech.onstart = function() {
-                    console.log('Spraak gestart');
-                };
-                
-                speech.onend = function() {
-                    console.log('Spraak beëindigd');
-                    // Wacht minimaal 5 seconden voordat we doorgaan
-                    const startTime = Date.now();
-                    const minWaitTime = 5000; // 5 seconden in milliseconden
+                utterance.onend = function() {
+                    console.log('Speech voltooid (onder-arm), ga door naar eindpagina');
+                    const minWaitTime = 5000;
+                    const elapsedTime = Date.now() - pageStartTime;
+                    const remainingTime = Math.max(0, minWaitTime - elapsedTime);
                     setTimeout(() => {
-                        const elapsedTime = Date.now() - startTime;
-                        const remainingTime = Math.max(0, minWaitTime - elapsedTime);
-                        setTimeout(() => {
-                            window.location.href = '../eindpagina.html';
-                        }, remainingTime);
-                    }, 1000);
+                        window.location.href = '../eindpagina.html';
+                    }, remainingTime);
                 };
                 
-                speech.onerror = function(event) {
-                    console.error('Spraak fout:', event.error);
-                    // Fallback: ga door naar volgende pagina
+                utterance.onerror = function(event) {
+                    console.error('Speech error (onder-arm):', event.error);
                     setTimeout(() => {
                         window.location.href = '../eindpagina.html';
                     }, 2000);
                 };
                 
-                window.speechSynthesis.speak(speech);
-            }
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
 
         // Pauzeer sessie

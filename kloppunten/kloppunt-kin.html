@@ -321,25 +321,31 @@
         // Update de tekst in de HTML
         document.getElementById('situationAffirmation').textContent = affirmationText;
 
-        function setupVoice() {
-            speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            speech.rate = 0.85;
-            speech.pitch = 1.2;
-            speech.volume = 0.9;
+        let voicesLoaded = false;
+        let selectedVoice = null;
 
+        function setupVoice() {
             const voices = window.speechSynthesis.getVoices();
-            // 1. Microsoft Hanna Online
-            let chosenVoice = voices.find(v => v.name === 'Microsoft Hanna Online' && v.lang === 'nl-NL');
-            // 2. Xander of Claire (voor iOS)
-            if (!chosenVoice) chosenVoice = voices.find(v => (v.name.includes('Xander') || v.name.includes('Claire')) && v.lang === 'nl-NL');
-            // 3. nl-NL-Wavenet-A of Google Nederlands (voor Android/Chrome)
-            if (!chosenVoice) chosenVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A') && v.lang === 'nl-NL');
-            if (!chosenVoice) chosenVoice = voices.find(v => v.name.includes('Google') && v.lang === 'nl-NL');
-            // 4. Anders: eerste Nederlandse stem
-            if (!chosenVoice) chosenVoice = voices.find(v => v.lang === 'nl-NL');
-            // Fallback: eerste stem
-            speech.voice = chosenVoice || voices[0];
+            if (voices.length === 0) return;
+            
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
+            
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
+            }
+            
+            if (selectedVoice) voicesLoaded = true;
+        }
+
+        if (window.speechSynthesis) {
+            setupVoice();
+            window.speechSynthesis.onvoiceschanged = setupVoice;
         }
 
         // Start automatisch zodra de pagina is geladen
@@ -347,43 +353,51 @@
             isPlaying = true;
             repeatCount = 0;
             pageStartTime = Date.now();
-            speakAffirmation();
+            
+            const startSpeaking = () => {
+                if (voicesLoaded && selectedVoice) {
+                    speakAffirmation();
+                } else {
+                    setTimeout(startSpeaking, 100);
+                }
+            };
+            startSpeaking();
         });
 
         // Spreek de affirmatie uit
         function speakAffirmation() {
-            if (!window.speechSynthesis) return;
+            if (!window.speechSynthesis || !selectedVoice) return;
             
-            const utterance = new SpeechSynthesisUtterance(affirmationText);
-            utterance.lang = 'nl-NL';
-            utterance.rate = 0.85;
-            utterance.pitch = 1.2;
-            utterance.volume = 0.9;
+            window.speechSynthesis.cancel();
+            
+            setTimeout(() => {
+                const utterance = new SpeechSynthesisUtterance(affirmationText);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;
+                utterance.volume = 0.9;
+                utterance.voice = selectedVoice;
 
-            const voices = window.speechSynthesis.getVoices();
-            const dutchVoice = voices.find(v => v.lang === 'nl-NL');
-            utterance.voice = dutchVoice || voices[0];
+                utterance.onend = function() {
+                    repeatCount++;
+                    if (repeatCount < maxRepeats) {
+                        setTimeout(() => {
+                            if (isPlaying) {
+                                speakAffirmation();
+                            }
+                        }, 1000);
+                    } else {
+                        const minWaitTime = 5000;
+                        const elapsedTime = Date.now() - pageStartTime;
+                        const remainingTime = Math.max(0, minWaitTime - elapsedTime);
+                        setTimeout(() => {
+                            window.location.href = 'kloppunt-sleutelbeen.html';
+                        }, remainingTime);
+                    }
+                };
 
-            utterance.onend = function() {
-                repeatCount++;
-                if (repeatCount < maxRepeats) {
-                    setTimeout(() => {
-                        if (isPlaying) {
-                            window.speechSynthesis.speak(utterance);
-                        }
-                    }, 1000);
-                } else {
-                    // Wacht tot 5 seconden na openen van de pagina zijn verstreken
-                    const minWaitTime = 5000;
-                    const elapsedTime = Date.now() - pageStartTime;
-                    const remainingTime = Math.max(0, minWaitTime - elapsedTime);
-                    setTimeout(() => {
-                        window.location.href = 'kloppunt-sleutelbeen.html';
-                    }, remainingTime);
-                }
-            };
-
-            window.speechSynthesis.speak(utterance);
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
 
         // Pauzeer sessie
@@ -403,11 +417,6 @@
         window.addEventListener('beforeunload', () => {
             window.speechSynthesis.cancel();
         });
-
-        if (window.speechSynthesis) {
-            setupVoice();
-            window.speechSynthesis.onvoiceschanged = setupVoice;
-        }
     </script>
 </body>
 </html> 

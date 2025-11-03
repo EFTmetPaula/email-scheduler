@@ -243,10 +243,15 @@
         let pageStartTime = Date.now();
 
         // Laad opgeslagen gegevens
-        const emotion = localStorage.getItem('eftEmotion') || 'deze emotie';
+        const emotion = localStorage.getItem('eftEmotion') || 'verdrietig';
+        console.log('Geladen emotie (sleutelbeen):', emotion);
 
         // Functie om emotie om te zetten naar een natuurlijke vorm
         function formatEmotion(emotion) {
+            if (!emotion || emotion.trim() === '') {
+                console.warn('Geen emotie opgegeven, gebruik fallback');
+                return { emotion: 'verdrietig', useVerb: false };
+            }
             // Emoties die we als werkwoord willen gebruiken
             const verbEmotions = {
                 'balen': 'baal',
@@ -307,6 +312,8 @@
 
         // Maak de complete affirmatie
         const formattedEmotion = formatEmotion(emotion);
+        console.log('Geformatteerde emotie (sleutelbeen):', formattedEmotion);
+        
         let affirmationText;
         if (formattedEmotion.useVerb) {
             affirmationText = `Ik ${formattedEmotion.emotion}`;
@@ -314,29 +321,42 @@
             affirmationText = `Ik voel me ${formattedEmotion.emotion}`;
         }
         
+        console.log('Affirmatie tekst (sleutelbeen):', affirmationText);
+        
         // Update de tekst in de HTML
         document.getElementById('emotionAffirmation').textContent = formattedEmotion.emotion;
         document.getElementById('affirmation').textContent = affirmationText;
 
-        // Spraak setup
-        function setupVoice() {
-            speech = new SpeechSynthesisUtterance();
-            speech.lang = 'nl-NL';
-            speech.rate = 0.85;
-            speech.pitch = 1.2;
-            speech.volume = 0.9;
+        // Spraak setup met hogere vrouwelijke stem
+        let voicesLoaded = false;
+        let selectedVoice = null;
 
+        function setupVoice() {
             const voices = window.speechSynthesis.getVoices();
-            if (voices.length > 0) {
-                console.log('Beschikbare stemmen:', voices.map(v => `${v.name} (${v.lang})`));
-                const dutchVoice = voices.find(v => v.lang === 'nl-NL');
-                speech.voice = dutchVoice || voices[0];
+            if (voices.length === 0) return;
+            
+            selectedVoice = voices.find(v => v.name.includes('Colette') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Hanna') && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name === 'Google Nederlands' && v.lang === 'nl-NL');
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-A'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('nl-NL-Wavenet-C'));
+            if (!selectedVoice) selectedVoice = voices.find(v => v.name.includes('Claire') && v.lang === 'nl-NL');
+            
+            if (!selectedVoice) {
+                const dutchVoices = voices.filter(v => v.lang === 'nl-NL' && !v.name.includes('Frank') && !v.name.includes('Xander'));
+                selectedVoice = dutchVoices[0];
             }
+            
+            if (selectedVoice) voicesLoaded = true;
         }
 
         function startEFTSleutelbeen() {
-            isPlaying = true;
-            speakAffirmation();
+            if (voicesLoaded && selectedVoice) {
+                isPlaying = true;
+                speakAffirmation();
+            } else {
+                setTimeout(startEFTSleutelbeen, 100);
+            }
         }
 
         if (window.speechSynthesis) {
@@ -345,31 +365,51 @@
                 setupVoice();
                 startEFTSleutelbeen();
             };
-        } else {
-            startEFTSleutelbeen();
         }
+        
+        startEFTSleutelbeen();
 
         // Tekst uitspreken
         function speakAffirmation() {
-            if (window.speechSynthesis && speech) {
-                window.speechSynthesis.cancel();
-                speech.text = affirmationText;
-                speech.onend = function() {
-                    // Wacht minimaal 5 seconden voordat we doorgaan
-                    const startTime = Date.now();
-                    const minWaitTime = 5000; // 5 seconden in milliseconden
-                    
-                    setTimeout(() => {
-                        const elapsedTime = Date.now() - startTime;
-                        const remainingTime = Math.max(0, minWaitTime - elapsedTime);
-                        
-                        setTimeout(() => {
-                            window.location.href = 'kloppunt-onder-arm.html';
-                        }, remainingTime);
-                    }, 1000);
-                };
-                window.speechSynthesis.speak(speech);
+            if (!window.speechSynthesis || !selectedVoice) {
+                console.warn('Speech synthesis niet beschikbaar, ga direct door');
+                setTimeout(() => {
+                    window.location.href = 'kloppunt-onder-arm.html';
+                }, 5000);
+                return;
             }
+            
+            window.speechSynthesis.cancel();
+            
+            setTimeout(() => {
+                console.log('Spreek (sleutelbeen):', affirmationText, 'met stem:', selectedVoice.name);
+                
+                const utterance = new SpeechSynthesisUtterance(affirmationText);
+                utterance.lang = 'nl-NL';
+                utterance.rate = 0.85;
+                utterance.pitch = 1.2;
+                utterance.volume = 0.9;
+                utterance.voice = selectedVoice;
+                
+                utterance.onend = function() {
+                    console.log('Speech voltooid (sleutelbeen), ga door naar volgende pagina');
+                    const minWaitTime = 5000;
+                    const elapsedTime = Date.now() - pageStartTime;
+                    const remainingTime = Math.max(0, minWaitTime - elapsedTime);
+                    setTimeout(() => {
+                        window.location.href = 'kloppunt-onder-arm.html';
+                    }, remainingTime);
+                };
+                
+                utterance.onerror = function(event) {
+                    console.error('Speech error (sleutelbeen):', event.error);
+                    setTimeout(() => {
+                        window.location.href = 'kloppunt-onder-arm.html';
+                    }, 2000);
+                };
+                
+                window.speechSynthesis.speak(utterance);
+            }, 50);
         }
 
         // Pauzeer sessie
