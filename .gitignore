@@ -1,24 +1,52 @@
-# Systeembestanden
-.DS_Store
-Thumbs.db
-desktop.ini
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
 
-# Editor mappen en bestanden
-.idea/
+# Virtual Environment
+env/
+venv/
+ENV/
+.venv
+
+# IDE
 .vscode/
+.idea/
 *.swp
 *.swo
 *~
 
-# Tijdelijke bestanden
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
 *.log
-*.tmp
-*.temp
 
-# Afhankelijkheden
-node_modules/
-vendor/
+# Environment variables
+.env
+.env.local
 
-# Build output
-dist/
-build/ 
+# Email config (bevat gevoelige informatie)
+# email_config.json  # Uncomment als je dit niet wilt committen
+
+# Gebruikers data (optioneel - uncomment als je dit lokaal wilt houden)
+# funnel_gebruikers.json
+

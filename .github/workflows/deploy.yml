@@ -1,0 +1,35 @@
+name: Deploy to PythonAnywhere
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+      
+      - name: Install dependencies
+        run: |
+          pip install flask
+      
+      - name: Deploy to PythonAnywhere
+        env:
+          PA_API_TOKEN: ${{ secrets.PA_API_TOKEN }}
+          PA_USERNAME: ${{ secrets.PA_USERNAME }}
+        run: |
+          echo "Deploy instructies:"
+          echo "1. Upload app.py, wsgi.py, funnel_gebruikers.json naar PythonAnywhere"
+          echo "2. Configureer WSGI in PythonAnywhere dashboard"
+          echo "3. Reload de web app"
+          echo ""
+          echo "Of gebruik PythonAnywhere API voor automatische deploy"
+

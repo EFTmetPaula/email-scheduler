@@ -1,0 +1,24 @@
+{
+    "gebruikers": [
+        {
+            "email": "paulasangers2@gmail.com",
+            "naam": "Paula Test",
+            "aanmeld_datum": "2025-11-26T10:31:58.310812",
+            "verzonden_emails": [
+                0,
+                7
+            ],
+            "actief": true
+        },
+        {
+            "email": "paulavdweijden@hotmail.com",
+            "naam": "",
+            "aanmeld_datum": "2025-11-26T16:47:43.103171",
+            "verzonden_emails": [
+                0,
+                7
+            ],
+            "actief": true
+        }
+    ]
+}
