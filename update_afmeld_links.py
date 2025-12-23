@@ -28,6 +28,8 @@ def update_afmeld_links(config_file='funnel_config.json', afmeld_url='http://loc
             r'<a href=["\']http://localhost:8000/afmelden["\']>.*?</a>',
             # https localhost link
             r'<a href=["\']https://localhost:8000/afmelden["\']>.*?</a>',
+            # GitHub Pages link
+            r'<a href=["\']https://eftmetpaula\.github\.io/email-scheduler/afmeld_static\.html["\']>.*?</a>',
         ]
         
         new_link = f'<a href="{afmeld_url}">Geen mails meer ontvangen? Klik hier om je af te melden.</a>'
