@@ -43,11 +43,11 @@ def update_afmeld_links(config_file='funnel_config.json', afmeld_url='http://loc
     with open(config_file, 'w', encoding='utf-8') as f:
         json.dump(config, f, indent=4, ensure_ascii=False)
     
-    print(f"✅ Alle afmeldlinks zijn bijgewerkt naar: {afmeld_url}")
+    print(f"[OK] Alle afmeldlinks zijn bijgewerkt naar: {afmeld_url}")
     print(f"   {updated_count} van {len(config.get('funnel_emails', []))} emails bijgewerkt")
     
     if updated_count == 0:
-        print("   ⚠️  Geen links gevonden om bij te werken. Controleer of de links al correct zijn.")
+        print("   [WAARSCHUWING] Geen links gevonden om bij te werken. Controleer of de links al correct zijn.")
 
 if __name__ == "__main__":
     # Standaard URL, kan worden aangepast via command line argument
