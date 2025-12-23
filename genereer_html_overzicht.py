@@ -4,6 +4,7 @@ Genereer HTML overzicht van de email funnel met klikbare emailtitels
 
 import json
 import os
+import re
 from datetime import datetime
 
 def laad_funnel_config():
@@ -36,6 +37,30 @@ def escape_html(text):
                 .replace('"', '&quot;')
                 .replace("'", '&#39;'))
 
+def pas_externe_links_aan(html_content):
+    """Pas externe links aan zodat ze in een nieuw tabblad openen"""
+    # Vind alle <a> tags met href attributen
+    pattern = r'<a\s+([^>]*href=["\']([^"\']+)["\'][^>]*)>'
+    
+    def replace_link(match):
+        full_tag = match.group(0)
+        attrs = match.group(1)
+        href = match.group(2)
+        
+        # Als het een externe link is (begint met http:// of https://)
+        if href.startswith('http://') or href.startswith('https://'):
+            # Voeg target="_blank" toe als het nog niet bestaat
+            if 'target=' not in attrs:
+                # Voeg target="_blank" toe aan de attributen
+                full_tag = full_tag.replace('>', ' target="_blank" rel="noopener noreferrer">', 1)
+            elif 'target="_blank"' not in attrs:
+                # Vervang bestaande target
+                full_tag = re.sub(r'target=["\'][^"\']+["\']', 'target="_blank" rel="noopener noreferrer"', full_tag)
+        
+        return full_tag
+    
+    return re.sub(pattern, replace_link, html_content)
+
 def maak_email_modal_html(email_data):
     """Maak HTML voor email modal"""
     week = email_data.get('week', '?')
@@ -60,7 +85,7 @@ def maak_email_modal_html(email_data):
             {f'<p><strong>Bijlage:</strong> {escape_html(bijlage)}</p>' if bijlage else ''}
             <hr>
             <div class="email-preview">
-                {inhoud}
+                {pas_externe_links_aan(inhoud)}
             </div>
         </div>
     </div>
