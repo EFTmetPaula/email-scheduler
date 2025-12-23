@@ -1,13 +1,25 @@
 """
-Flask web applicatie voor afmelding van email funnel
-Geschikt voor hosting op PythonAnywhere, Heroku, of andere hosting providers
+Flask web applicatie voor afmelding van email funnel.
+
+Opmerking:
+- De afmeldpagina kan op hetzelfde domein draaien (bijv. PythonAnywhere),
+  maar kan ook extern gehost worden (bijv. GitHub Pages). Daarom zetten we
+  expliciet CORS headers en ondersteunen we OPTIONS (preflight).
 """
 
-from flask import Flask, request, render_template_string, jsonify
+from flask import Flask, jsonify, render_template_string, request
 import json
 import os
 
 app = Flask(__name__)
+
+# CORS support (voor externe afmeldpagina's zoals GitHub Pages)
+@app.after_request
+def add_cors_headers(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    return response
 
 # HTML template voor afmeldpagina
 AFMELD_TEMPLATE = """<!DOCTYPE html>
@@ -238,9 +250,13 @@ def afmelden():
     email = request.args.get('email', '')
     return render_template_string(AFMELD_TEMPLATE, email=email)
 
-@app.route('/api/afmelden', methods=['POST'])
+@app.route('/api/afmelden', methods=['POST', 'OPTIONS'])
 def api_afmelden():
     """API endpoint voor afmelding"""
+    # CORS preflight
+    if request.method == "OPTIONS":
+        return ("", 204)
+
     try:
         data = request.get_json()
         email = data.get('email', '').strip()

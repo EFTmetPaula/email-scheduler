@@ -18,6 +18,57 @@ class EmailScheduler:
         """Initialiseer de email scheduler"""
         self.config_file = config_file
         self.config = self.laad_configuratie()
+
+    def laad_funnel_gebruikers(self, gebruikers_file="funnel_gebruikers.json"):
+        """Laad funnel gebruikers uit JSON (dict met 'gebruikers' of list)."""
+        if not os.path.exists(gebruikers_file):
+            return []
+
+        with open(gebruikers_file, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if isinstance(data, dict) and "gebruikers" in data and isinstance(data["gebruikers"], list):
+            return data["gebruikers"]
+        if isinstance(data, list):
+            return data
+        return []
+
+    def haal_ontvangers_op(self):
+        """
+        Bepaal ontvangers, met respect voor afmeldingen.
+
+        Regels:
+        - Als `funnel_gebruikers.json` bestaat en `email_config.json["ontvangers"]` leeg is:
+          verstuur naar alle actieve gebruikers (`actief != False`).
+        - Als `email_config.json["ontvangers"]` wel gevuld is:
+          filter iedereen weg die in funnel-gebruikers voorkomt en `actief == False` is.
+          (adressen die niet in funnel-gebruikers staan blijven intact).
+        """
+        configured = self.config.get("ontvangers", []) or []
+        gebruikers = self.laad_funnel_gebruikers()
+
+        if not gebruikers:
+            return configured
+
+        status = {}
+        for u in gebruikers:
+            email = (u.get("email") or "").strip().lower()
+            if not email:
+                continue
+            status[email] = bool(u.get("actief", True))
+
+        if not configured:
+            return [e for e, is_actief in status.items() if is_actief]
+
+        ontvangers = []
+        for raw in configured:
+            email = (raw or "").strip()
+            if not email:
+                continue
+            is_actief = status.get(email.lower(), True)
+            if is_actief:
+                ontvangers.append(email)
+        return ontvangers
     
     def laad_configuratie(self):
         """Laad email configuratie vanuit JSON bestand"""
@@ -169,8 +220,14 @@ class EmailScheduler:
         html = self.maak_nieuwsbrief_html("Je Wekelijkse EFT Update", inhoud)
         tekst = "Bekijk deze email in een HTML-compatible email client voor de beste ervaring."
         
+        ontvangers = self.haal_ontvangers_op()
+        if not ontvangers:
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            print(f"[{timestamp}] Geen ontvangers (alles afgemeld of leeg).")
+            return
+
         self.verstuur_email(
-            self.config['ontvangers'],
+            ontvangers,
             onderwerp,
             html,
             tekst
@@ -195,8 +252,14 @@ class EmailScheduler:
         html = self.maak_nieuwsbrief_html("Dagelijkse Reminder", inhoud)
         tekst = "Dagelijkse reminder: Neem vandaag tijd voor jezelf!"
         
+        ontvangers = self.haal_ontvangers_op()
+        if not ontvangers:
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            print(f"[{timestamp}] Geen ontvangers (alles afgemeld of leeg).")
+            return
+
         self.verstuur_email(
-            self.config['ontvangers'],
+            ontvangers,
             onderwerp,
             html,
             tekst
@@ -226,8 +289,14 @@ class EmailScheduler:
         html = self.maak_nieuwsbrief_html(f"Maandelijkse Update - {maand}", inhoud)
         tekst = f"Maandelijkse update voor {maand}"
         
+        ontvangers = self.haal_ontvangers_op()
+        if not ontvangers:
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            print(f"[{timestamp}] Geen ontvangers (alles afgemeld of leeg).")
+            return
+
         self.verstuur_email(
-            self.config['ontvangers'],
+            ontvangers,
             onderwerp,
             html,
             tekst
@@ -239,7 +308,8 @@ class EmailScheduler:
         print("EFT Email Scheduler gestart!")
         print("=" * 60)
         print(f"Verzender: {self.config['verzender_email']}")
-        print(f"Aantal ontvangers: {len(self.config['ontvangers'])}")
+        ontvangers = self.haal_ontvangers_op()
+        print(f"Aantal ontvangers (na afmeld-filter): {len(ontvangers)}")
         print("\nGeplande taken:")
         print("  • Dagelijkse reminder: 09:00")
         print("  • Wekelijkse nieuwsbrief: Maandag 10:00")
@@ -275,8 +345,12 @@ class EmailScheduler:
         <p>Als je deze email ontvangt, werkt alles correct! ✓</p>
         """
         html = self.maak_nieuwsbrief_html("Test Email", inhoud)
+        ontvangers = self.haal_ontvangers_op()
+        if not ontvangers:
+            print("Geen ontvangers (alles afgemeld of leeg).")
+            return False
         return self.verstuur_email(
-            self.config['ontvangers'],
+            ontvangers,
             onderwerp,
             html,
             "Dit is een test email"
