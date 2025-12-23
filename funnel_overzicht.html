@@ -113,6 +113,66 @@
             margin: 20px 0;
             border-radius: 4px;
         }
+
+        .actie-box {
+            background: #f9f9f9;
+            border-left: 4px solid #4d6965;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+
+        .actie-form {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .actie-form input[type="email"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        .actie-form input[type="email"]:focus {
+            outline: none;
+            border-color: #4d6965;
+        }
+
+        .actie-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .actie-button {
+            display: inline-block;
+            padding: 12px 18px;
+            background-color: #4d6965;
+            color: white;
+            text-decoration: none;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .actie-button:hover {
+            background-color: #3a524f;
+        }
+
+        .actie-button.secondary {
+            background-color: #ffffff;
+            color: #4d6965;
+            border: 2px solid #4d6965;
+        }
+
+        .actie-button.secondary:hover {
+            background-color: #f0f4f4;
+        }
         
         /* Modal styles */
         .modal {
@@ -177,10 +237,24 @@
 <body>
     <div class="container">
         <h1>📧 Email Funnel Overzicht - EFT met Paula</h1>
-        <p><strong>Laatst bijgewerkt:</strong> 23-12-2025 20:01:28</p>
+        <p><strong>Laatst bijgewerkt:</strong> 23-12-2025 20:33:58</p>
         
         <div class="info-box">
             <p><strong>💡 Tip:</strong> Klik op een email titel of onderwerp om de volledige inhoud te bekijken.</p>
+        </div>
+
+        <div class="actie-box">
+            <p><strong>📬 Mailadres aanmelden / afmelden</strong></p>
+            <p style="margin-top: 6px; color: #666;">
+                Afmelden gaat via de afmeldpagina (email kan automatisch ingevuld worden). Aanmelden doe je via een kort mailtje.
+            </p>
+            <div class="actie-form">
+                <input type="email" id="actieEmail" placeholder="naam@email.nl" autocomplete="email">
+                <div class="actie-buttons">
+                    <button class="actie-button" type="button" onclick="openAfmelden();">Afmelden</button>
+                    <button class="actie-button secondary" type="button" onclick="openAanmelden();">Aanmelden</button>
+                </div>
+            </div>
         </div>
         
         <h2>📋 Funnel Emails</h2>
@@ -533,6 +607,34 @@
     
     
     <script>
+        function getActieEmail() {
+            var input = document.getElementById('actieEmail');
+            if (!input) return '';
+            return (input.value || '').trim();
+        }
+
+        function openAfmelden() {
+            var email = getActieEmail();
+            var baseUrl = 'https://paulasangers.pythonanywhere.com/afmelden';
+            if (!email) {
+                window.open(baseUrl, '_blank', 'noopener,noreferrer');
+                return;
+            }
+            window.open(baseUrl + '?email=' + encodeURIComponent(email), '_blank', 'noopener,noreferrer');
+        }
+
+        function openAanmelden() {
+            var email = getActieEmail();
+            var to = 'paulasangers2@gmail.com';
+            var subject = 'Aanmelden nieuwsbrief / funnel';
+            var body = email
+                ? ('Ik wil graag dit emailadres aanmelden voor de funnel:\n\n' + email + '\n\nDankjewel!')
+                : 'Ik wil graag een emailadres aanmelden voor de funnel.\n\nEmailadres:';
+            window.location.href = 'mailto:' + encodeURIComponent(to)
+                + '?subject=' + encodeURIComponent(subject)
+                + '&body=' + encodeURIComponent(body);
+        }
+
         function openModal(modalId) {
             var modal = document.getElementById(modalId);
             if (modal) {
