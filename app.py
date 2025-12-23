@@ -274,6 +274,25 @@ def health():
     """Health check endpoint voor hosting providers"""
     return jsonify({'status': 'ok'}), 200
 
+@app.route('/api/export-gebruikers')
+def export_gebruikers():
+    """Export gebruikers data (beveiligd met API key)"""
+    # Eenvoudige beveiliging: controleer API key in query parameter
+    api_key = request.args.get('key', '')
+    
+    # Vervang dit met je eigen geheime API key
+    # Je kunt deze instellen als environment variable op PythonAnywhere
+    expected_key = os.environ.get('EXPORT_API_KEY', 'jouw-geheime-key-hier')
+    
+    if api_key != expected_key:
+        return jsonify({
+            'error': 'Ongeldige API key'
+        }), 401
+    
+    # Laad en retourneer gebruikers data
+    gebruikers, data = laad_gebruikers()
+    return jsonify(data), 200
+
 if __name__ == '__main__':
     # Voor lokale ontwikkeling
     app.run(debug=True, host='0.0.0.0', port=8000)
@@ -281,4 +300,10 @@ else:
     # Voor productie (bijv. PythonAnywhere, Heroku)
     # De hosting provider zal de app starten via WSGI
     pass
+
+
+
+
+
+
 
